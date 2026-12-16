@@ -18,6 +18,7 @@ Thumbs.db
 
 # Terraform (local state holds the DB password in plaintext; never commit it)
 infra/terraform/.terraform/
+infra/azure/.terraform/
 *.tfstate
 *.tfstate.*
 *.tfvars
