@@ -111,6 +111,22 @@ cp infra/terraform/terraform.tfvars.example infra/terraform/terraform.tfvars   #
 > **Cost:** about **$40/month** if left running (estimate from AWS on-demand prices), so tear it down when you're not using it.
 > This setup is deliberately minimal and **not production-ready** (no HTTPS, no authentication, single instance). See the [full list of gaps](docs/DECISIONS.md#2026-11-17-what-the-minimal-aws-setup-is-not-ready-for), which a later phase addresses.
 
+## Deploy to Azure (free tier)
+
+A second deployment, sized to fit Azure's free offers, is defined in Terraform ([infra/azure](infra/azure)). It runs the app on **Azure Container Apps**, which scales to zero when idle and gives you HTTPS. The database is a **PostgreSQL Flexible Server** (B1MS, 32 GB). The image is hosted on the GitHub Container Registry.
+
+You need Terraform, the Azure CLI and Docker. **[docs/DEPLOY-AZURE.md](docs/DEPLOY-AZURE.md)** walks through every step, from creating an Azure account to teardown.
+
+```bash
+cp infra/azure/terraform.tfvars.example infra/azure/terraform.tfvars   # subscription_id, image, alert_email
+./scripts/azure-deploy.sh      # build, push to ghcr.io and deploy; prints the app URL
+./scripts/azure-app-url.sh     # print the URL again (it stays the same)
+./scripts/azure-teardown.sh    # delete everything, including the database
+```
+
+> **Cost:** designed to stay inside Azure's free offers: the Container Apps monthly grant, plus 12 months of a B1MS database for new accounts. It isn't guaranteed to be $0; see the guide for the limits.
+> It's a **public demo with no authentication**, and the first request after an idle spell is slow while the app starts. See the [list of gaps](docs/DEPLOY-AZURE.md#not-production-ready).
+
 ## Use it from an AI assistant (MCP)
 
 [MCP (Model Context Protocol)](https://modelcontextprotocol.io) is an open standard that lets an AI assistant such as Claude Desktop call an application's tools. Here it lets the assistant look up payments, move money and check the ledger through the same service code as the REST API, so validation, idempotency, row locking and the ledger balance rules all still apply.
@@ -239,6 +255,7 @@ In this run Claude declined the over-refund itself, using the `refundable` amoun
 - [x] Double-entry ledger with append-only enforcement and automated balance audit
 - [x] REST API: merchants, payments, capture, refunds, standard error format, OpenAPI docs
 - [x] Docker image and minimal AWS deployment (Terraform: ECS Fargate, RDS, Secrets Manager)
+- [x] Azure free-tier deployment (Terraform: Container Apps, PostgreSQL Flexible Server)
 - [ ] API key authentication per merchant
 - [x] Idempotency keys (safe retries), including under concurrent duplicates
 - [x] MCP server so an AI assistant can read payments, move money and check the ledger
@@ -393,7 +410,8 @@ src/main/java/com/adomako/payments/
   mcp/         MCP server and tools for AI assistants
 src/main/resources/db/migration/   Flyway SQL migrations
 infra/terraform/                   AWS infrastructure (ECS Fargate, RDS, ECR)
-scripts/                           deploy, app-url and teardown scripts
+infra/azure/                       Azure infrastructure (Container Apps, PostgreSQL Flexible Server)
+scripts/                           deploy, app-url and teardown scripts (AWS and azure-*)
 Dockerfile                         multi-stage build, non-root runtime image
 docs/DECISIONS.md                  design decisions and trade-offs
 ```
