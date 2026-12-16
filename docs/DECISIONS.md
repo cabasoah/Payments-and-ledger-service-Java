@@ -256,3 +256,42 @@ Known gaps, to fix in Phase 3 (auth) and Phase 4 (infrastructure):
 - **Choice:** The tool's `call` is `@Transactional(readOnly = true, isolation = REPEATABLE_READ)`, so both reads see one snapshot.
 - **Alternatives:** One SQL query joining payments and ledger rows; accept rare false mismatches.
 - **Trade-off:** Slightly stronger isolation for one read-only call; the existing service methods are reused unchanged.
+
+## 2026-12-16: Azure free-tier deploy on Container Apps and a B1MS Postgres
+
+- **Context:** A second cloud target that can run at close to $0 on an Azure free account, alongside the AWS setup (about $40/month if left running).
+- **Choice:**
+  - **App:** Azure Container Apps on the Consumption plan: one app with 0.5 vCPU and 1 GiB, **0–1 replicas** (scales to zero when idle), and the platform's HTTPS ingress.
+  - **Database:** Azure Database for PostgreSQL Flexible Server, PostgreSQL 16 on B_Standard_B1ms with 32 GB, auto-grow off. This is the size the free account covers for 12 months.
+  - **Logs:** a Log Analytics workspace capped at 0.1 GB of ingestion a day.
+  - **Region:** `canadacentral`.
+  - **Code:** Terraform in `infra/azure`, with local state, like AWS.
+- **Alternatives:**
+  - App Service F1: 60 CPU-minutes a day, too little for a JVM that runs Flyway on startup.
+  - A B1s VM running docker compose: 1 GiB of RAM shared by the app and Postgres, and the VM would need patching.
+  - Containers in the AWS-style always-on shape: always-on uses the monthly free grant within days.
+- **Trade-off:** Free within the published grants, and with HTTPS out of the box. In exchange:
+  - **Cold starts:** the first request after an idle spell waits for the JVM to start.
+  - **12 months only:** the database is free for 12 months, for new accounts only.
+  - **One replica:** no redundancy.
+
+## 2026-12-16: Azure Postgres allows Azure services instead of VNet integration
+
+- **Context:** The app must reach Postgres. Consumption-plan container apps have no fixed outbound IP to put in a firewall rule.
+- **Choice:** Public access with the `0.0.0.0` firewall rule ("allow Azure services"), `require_secure_transport = on`, and a 32-character random password passed to the app as a Container Apps secret.
+- **Alternatives:** VNet-integrated Container Apps environment plus Postgres with private access. That needs a delegated subnet and a private DNS zone, and private DNS zones have a monthly charge.
+- **Trade-off:** It's free and simple, but any Azure-hosted IP can reach the port, not just this app, so the password and TLS are the only protection. Move to private access with the Phase 4 infrastructure work.
+
+## 2026-12-16: Container image on ghcr.io, public
+
+- **Context:** Container Apps needs a registry to pull from. Azure Container Registry has no free tier.
+- **Choice:** GitHub Container Registry, `ghcr.io/<owner>/payments-ledger`, made public so Azure pulls it without credentials. `azure-deploy.sh` checks that an anonymous pull works before applying, so a private package fails fast instead of failing during a revision rollout.
+- **Alternatives:** ACR Basic (paid); a private ghcr package with a read-only token stored as a Container Apps registry secret (one more long-lived secret to manage).
+- **Trade-off:** Anyone can pull the image. It contains only the compiled app; secrets are injected at runtime.
+
+## 2026-12-16: The Azure deploy is a public demo without authentication
+
+- **Context:** The API has no authentication until Phase 3 (API keys). The deployed URL is public HTTPS.
+- **Choice:** Accept a public demo, because all the money is fake and the only card tokens are `tok_visa_ok` and `tok_declined`. The guard rails are `max_replicas = 1` (caps compute, and so cost), the Log Analytics daily cap, and a budget alert. No dashboard: Swagger UI and the local MCP server are the interfaces.
+- **Alternatives:** Container Apps built-in authentication (Microsoft Entra ID), which would restrict access to one tenant; a shared demo secret checked by a filter.
+- **Trade-off:** Strangers can create merchants and payments and use up the free compute grant. Phase 3 API keys close this.

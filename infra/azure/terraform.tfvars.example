@@ -1,0 +1,9 @@
+# Copy to terraform.tfvars (git-ignored) and fill in.
+subscription_id = "00000000-0000-0000-0000-000000000000"
+image           = "ghcr.io/<your-github-username>/payments-ledger"
+alert_email     = "you@example.com"
+
+# Optional overrides:
+# location       = "canadacentral"
+# monthly_budget = 5
+# create_budget  = false
