@@ -25,8 +25,12 @@ jobs:
       - name: Build Docker image
         run: docker build -t payments-ledger:ci .
 
-      - name: Check Terraform formatting and validity
+      - name: Check Terraform formatting and validity (AWS and Azure)
         run: |
-          docker run --rm -v "$PWD/infra/terraform:/tf" -w /tf hashicorp/terraform:1.17.2 fmt -check -recursive
-          docker run --rm -v "$PWD/infra/terraform:/tf" -w /tf hashicorp/terraform:1.17.2 init -backend=false -input=false
-          docker run --rm -v "$PWD/infra/terraform:/tf" -w /tf hashicorp/terraform:1.17.2 validate
+          for dir in infra/terraform infra/azure; do
+            echo "::group::$dir"
+            docker run --rm -v "$PWD/$dir:/tf" -w /tf hashicorp/terraform:1.17.2 fmt -check -recursive
+            docker run --rm -v "$PWD/$dir:/tf" -w /tf hashicorp/terraform:1.17.2 init -backend=false -input=false
+            docker run --rm -v "$PWD/$dir:/tf" -w /tf hashicorp/terraform:1.17.2 validate
+            echo "::endgroup::"
+          done
