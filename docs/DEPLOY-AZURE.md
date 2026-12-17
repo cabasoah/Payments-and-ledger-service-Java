@@ -163,7 +163,7 @@ URL=https://<host-from-above>
 curl -s $URL/actuator/health                 # {"status":"UP"}
 ```
 
-The app **scales to zero** when idle. The first request after a quiet spell waits while a new copy starts, and later requests are fast. Startup time on Azure: _not measured yet; fill in from your first run._
+The app **scales to zero** when idle. The first request after a quiet spell waits while a new copy starts, and later requests are fast. In one set of 5 measurements, the first load of the Swagger UI after 10 idle minutes took a median of **32.5 s** (range 27.4–42.4 s); see [RESULTS.md](RESULTS.md#2026-12-17-azure-free-tier-cold-start).
 
 Open `$URL/swagger-ui.html` in a browser, or run the payment walkthrough:
 

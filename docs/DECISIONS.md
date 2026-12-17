@@ -295,3 +295,17 @@ Known gaps, to fix in Phase 3 (auth) and Phase 4 (infrastructure):
 - **Choice:** Accept a public demo, because all the money is fake and the only card tokens are `tok_visa_ok` and `tok_declined`. The guard rails are `max_replicas = 1` (caps compute, and so cost), the Log Analytics daily cap, and a budget alert. No dashboard: Swagger UI and the local MCP server are the interfaces.
 - **Alternatives:** Container Apps built-in authentication (Microsoft Entra ID), which would restrict access to one tenant; a shared demo secret checked by a filter.
 - **Trade-off:** Strangers can create merchants and payments and use up the free compute grant. Phase 3 API keys close this.
+
+## 2026-12-17: k6 runs from a pinned Docker image
+
+- **Context:** The project needs measured latency from the deployed app. k6 isn't installed on the dev machine, and CLAUDE.md asks for no new dependencies without a reason.
+- **Choice:** Run k6 from `grafana/k6:2.4.0`, with the script mounted into the container (`load/payment-flow.js`). The version is pinned, so results say exactly which k6 produced them.
+- **Alternatives:** Install k6 locally (winget); a JMeter or Gatling project in the Maven build.
+- **Trade-off:** It needs Docker, which the project already requires. There's no install step and no build dependency, but there's also no CI load test yet.
+
+## 2026-12-17: Keep scale-to-zero on Azure despite the cold start
+
+- **Context:** After an idle spell, the first load took a median of 32.5 s (27.4–42.4 s over 5 samples; docs/RESULTS.md). A visitor clicking the live demo link may think it's broken.
+- **Choice:** Keep `min_replicas = 0`, and say on the README's live-demo line that the first load takes about 30–40 s.
+- **Alternatives:** `min_replicas = 1`: one 0.5 vCPU replica running all month comes to about 1.3 million vCPU-seconds, far beyond the 180,000 vCPU-second monthly free grant, so it would be billed. Or a scheduled pinger to keep the app warm, which uses up the grant the same way.
+- **Trade-off:** Free, in exchange for a slow first load. Open the link yourself a minute before sharing it.

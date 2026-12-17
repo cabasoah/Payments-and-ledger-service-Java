@@ -1,0 +1,7 @@
+Timing the first load of https://payments-ledger.ashymushroom-adf0b225.canadacentral.azurecontainerapps.io/swagger-ui.html after 10 idle minutes, 5 times.
+2026-12-17T01:12:44Z  sample 1: HTTP 200  32.457888s
+2026-12-17T01:23:27Z  sample 2: HTTP 200  42.377814s
+2026-12-17T01:33:55Z  sample 3: HTTP 200  27.395208s
+2026-12-17T01:44:27Z  sample 4: HTTP 200  32.383712s
+2026-12-17T01:55:10Z  sample 5: HTTP 200  42.222401s
+Cold samples: 5   median 32.5s   min 27.4s   max 42.4s

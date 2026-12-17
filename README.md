@@ -2,6 +2,8 @@
 
 [![CI](https://github.com/cabasoah/Payments-and-ledger-service-Java/actions/workflows/ci.yml/badge.svg)](https://github.com/cabasoah/Payments-and-ledger-service-Java/actions/workflows/ci.yml)
 
+**Live demo:** [Swagger UI on Azure](https://payments-ledger.ashymushroom-adf0b225.canadacentral.azurecontainerapps.io/swagger-ui.html). ⏳ The app scales to zero to stay on Azure's free tier, so the **first load after an idle spell takes about 30–40 seconds** (measured median 32 s, range 27–42 s). After that, requests are fast: median 86 ms, p95 129 ms, and 0 failed out of 1,410 in a k6 run ([results](docs/RESULTS.md)).
+
 A backend service that lets merchants **take card payments, capture them, and issue refunds**, while keeping a **double-entry accounting ledger** that is guaranteed to balance.
 
 It is built the way real payment systems are built: money is never stored as floating point, the books can't be edited after the fact, concurrent refunds can't overspend, and an automated audit proves the numbers add up.
