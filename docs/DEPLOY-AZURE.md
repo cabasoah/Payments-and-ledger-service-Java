@@ -89,8 +89,8 @@ The deploy script pushes the image to `ghcr.io/<your-github-username>/payments-l
 
 1. Clone the repository and check out `main`. The Azure files must be merged into `main` first.
    ```bash
-   git clone https://github.com/cabasoah/Payments-and-ledger-service-Java-.git
-   cd Payments-and-ledger-service-Java-
+   git clone https://github.com/cabasoah/Payments-and-ledger-service-Java.git
+   cd Payments-and-ledger-service-Java
    ```
 2. Make sure CI is green on the commit you're deploying (the badge on the README).
 3. Create your Terraform variables file. It's git-ignored, so it stays on your machine.
