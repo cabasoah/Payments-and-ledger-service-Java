@@ -74,7 +74,34 @@ If you have more than one subscription, pick the free one first: `az account set
 
 You don't need to register Azure resource providers by hand. Terraform registers the four it uses (`Microsoft.App`, `Microsoft.DBforPostgreSQL`, `Microsoft.OperationalInsights`, `Microsoft.Consumption`) on the first run.
 
-## 5. Let Docker push to the GitHub Container Registry
+## 5. Choose a region
+
+The setup deploys everything to one region, set by `location` in `terraform.tfvars`. It defaults to **Canada Central**. Azure has two regions in Canada:
+
+| Region | `location` value | Where | Notes |
+|---|---|---|---|
+| **Canada Central** | `canadacentral` (default) | Toronto | Azure's main Canadian region, with more services. **Recommended.** |
+| Canada East | `canadaeast` | Quebec City | Smaller, and doesn't have availability zones ([region details](https://www.azurespeed.com/Information/AzureRegions/CanadaEast)). Use it only if Canada Central fails the checks below and Canada East passes them. |
+
+Both keep your data in Canada. PostgreSQL Flexible Server is listed for both regions ([overview](https://learn.microsoft.com/azure/postgresql/flexible-server/overview)). Some subscriptions, especially free ones, can't create every service in every region, so check yours before deploying:
+
+1. Is Container Apps offered in the region? Look for your region in the output:
+   ```bash
+   az provider show -n Microsoft.App \
+     --query "resourceTypes[?resourceType=='managedEnvironments'].locations | [0]" -o tsv \
+     | tr '\t' '\n' | grep -i canada
+   ```
+2. Can your subscription create the free database size (B1MS) there? You should see a `Standard_B1ms` line:
+   ```bash
+   az postgres flexible-server list-skus --location canadacentral -o table | grep -i b1ms
+   ```
+
+What to do with the result:
+- **Both checks pass for Canada Central:** keep the default. You don't need to set `location`.
+- **Canada Central fails and Canada East passes both checks:** add `location = "canadaeast"` to `terraform.tfvars` in step 7.
+- **Neither Canadian region passes:** run the same checks with a nearby US region (e.g. `eastus`) and use that.
+
+## 6. Let Docker push to the GitHub Container Registry
 
 The deploy script pushes the image to `ghcr.io/<your-github-username>/payments-ledger`, and Azure pulls it from there.
 
@@ -85,12 +112,12 @@ The deploy script pushes the image to `ghcr.io/<your-github-username>/payments-l
    docker login ghcr.io -u <your-github-username>
    ```
 
-## 6. Get the code and configure it
+## 7. Get the code and configure it
 
 1. Clone the repository and check out `main`. The Azure files must be merged into `main` first.
    ```bash
-   git clone https://github.com/cabasoah/Payments-and-ledger-service-Java-.git
-   cd Payments-and-ledger-service-Java-
+   git clone https://github.com/cabasoah/Payments-and-ledger-service-Java.git
+   cd Payments-and-ledger-service-Java
    ```
 2. Make sure CI is green on the commit you're deploying (the badge on the README).
 3. Create your Terraform variables file. It's git-ignored, so it stays on your machine.
@@ -101,8 +128,9 @@ The deploy script pushes the image to `ghcr.io/<your-github-username>/payments-l
    - `subscription_id` to the id from step 4;
    - `image` to `ghcr.io/<your-github-username>/payments-ledger`, all lowercase;
    - `alert_email` to your email.
+   - only if step 5 told you to: `location = "canadaeast"` (or the region you picked).
 
-## 7. Deploy
+## 8. Deploy
 
 ```bash
 ./scripts/azure-deploy.sh
@@ -126,7 +154,7 @@ What it does:
 
 > **Keep `infra/azure/terraform.tfstate`.** It's how Terraform knows what it created. It also contains the database password, so never commit or share it. It's git-ignored.
 
-## 8. Check that it works
+## 9. Check that it works
 
 ```bash
 ./scripts/azure-app-url.sh                   # prints the App, Swagger UI and Health URLs
@@ -135,7 +163,7 @@ URL=https://<host-from-above>
 curl -s $URL/actuator/health                 # {"status":"UP"}
 ```
 
-The app **scales to zero** when idle. The first request after a quiet spell waits while a new copy starts, and later requests are fast. Startup time on Azure: _not measured yet; fill in from your first run._
+The app **scales to zero** when idle. The first request after a quiet spell waits while a new copy starts, and later requests are fast. In one set of 5 measurements, the first load of the Swagger UI after 10 idle minutes took a median of **32.5 s** (range 27.4–42.4 s); see [RESULTS.md](RESULTS.md#2026-12-17-azure-free-tier-cold-start).
 
 Open `$URL/swagger-ui.html` in a browser, or run the payment walkthrough:
 
@@ -167,12 +195,12 @@ az containerapp logs show -g payments-ledger-rg -n payments-ledger --follow
 
 **Use it from Claude Desktop:** the MCP server runs on your machine over stdio (see the README). It isn't deployed to Azure, and the Azure database only accepts connections from Azure services, so point Claude Desktop at your local database.
 
-## 9. Watch the free amounts
+## 10. Watch the free amounts
 
 - In the portal, search for **Subscriptions**, open yours, then open **Free services**. It shows how much of each 12-month free amount you've used.
 - **Cost Management** then **Cost analysis**, scoped to the `payments-ledger-rg` resource group, shows any actual charges.
 
-## 10. Tear it down
+## 11. Tear it down
 
 ```bash
 ./scripts/azure-teardown.sh        # type 'yes' to confirm; deletes everything, including the database
@@ -198,11 +226,11 @@ Then confirm nothing is left:
 | `Missing required tool: …` | Reopen Git Bash after installing, or check your `PATH`. |
 | `Cannot connect to the Docker daemon` / `failed to connect to the docker API` | Start Docker Desktop. |
 | `Push failed` / `denied` from ghcr.io | Run `docker login ghcr.io -u <username>` with a classic token that has `write:packages`. Make sure `image` in `terraform.tfvars` uses your username, in lowercase. |
-| `The image isn't publicly pullable yet (HTTP 403)` | Expected on the first run. Make the package public (step 7), then run the script again. |
-| Postgres creation fails with `LocationIsOfferRestricted` or a quota or capacity error | Free subscriptions can't create every service in every region. Set `location` in `terraform.tfvars` to another region (e.g. `eastus`), run `./scripts/azure-teardown.sh` to remove anything half-created, then deploy again. |
+| `The image isn't publicly pullable yet (HTTP 403)` | Expected on the first run. Make the package public (step 8), then run the script again. |
+| Postgres creation fails with `LocationIsOfferRestricted` or a quota or capacity error | Free subscriptions can't create every service in every region. Run the region checks in step 5, set `location` in `terraform.tfvars` to a region that passes them, run `./scripts/azure-teardown.sh` to remove anything half-created, then deploy again. |
 | Budget creation fails (`not supported for this subscription type` or similar) | Set `create_budget = false` in `terraform.tfvars` and rely on the subscription budget from step 2. |
 | `azure-deploy.sh` stops partway | Fix the error and run it again. Terraform picks up where it left off. |
-| The app never reports `UP` | Look at the logs (step 8). Usual causes: the image can't be pulled (not public), or the app can't reach the database (check that the `allow-azure-services` firewall rule exists on the Postgres server). |
+| The app never reports `UP` | Look at the logs (step 9). Usual causes: the image can't be pulled (not public), or the app can't reach the database (check that the `allow-azure-services` firewall rule exists on the Postgres server). |
 | First request is slow, then fast | Expected: the app scaled to zero and is starting again. |
 | Budget alert email | Something is using more than the free amounts. Check **Cost analysis**, and tear down if you're not using it. |
 
